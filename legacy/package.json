@@ -1,0 +1,19 @@
+{
+  "name": "plane",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "description": "Live flight radar with 2D map and 3D aircraft models (MapLibre + deck.gl), backed by adsb.fi open data.",
+  "engines": {
+    "node": ">=18"
+  }
+}

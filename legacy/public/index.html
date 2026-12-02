@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <meta name="description" content="Live aircraft tracking in 2D and 3D.">
+    <title>Flight Radar</title>
+
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23e2b34a' d='M32 3c-1.8 0-2.8 2-2.8 5v15L4 37v4.5l25.2-7 .4 14.5-7.6 5.5V58l10-2.5L42 58v-3.5L34.4 49l.4-14.5 25.2 7V37L34.8 23V8c0-3-1-5-2.8-5z'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+
+<body>
+<div class="app">
+
+    <!-- Sidebar: search, display options, aircraft list, status -->
+    <aside class="sidebar" id="sidebar" aria-label="Flight radar controls">
+        <header class="sidebar__head">
+            <div class="wordmark">
+                <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3c-1.8 0-2.8 2-2.8 5v15L4 37v4.5l25.2-7 .4 14.5-7.6 5.5V58l10-2.5L42 58v-3.5L34.4 49l.4-14.5 25.2 7V37L34.8 23V8c0-3-1-5-2.8-5z"/></svg>
+                <span>Flight Radar</span>
+            </div>
+            <button class="icon-btn" id="sidebarClose" type="button" title="Hide sidebar ( [ )" aria-label="Hide sidebar">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+            </button>
+        </header>
+
+        <section class="block">
+            <div class="combo" id="locationCombo">
+                <span class="label" id="locationLabel">Area</span>
+                <button class="field" id="locationButton" type="button"
+                    aria-haspopup="listbox" aria-expanded="false" aria-labelledby="locationLabel locationButton">
+                    <span id="locationName">Edmonton (YEG)</span>
+                    <svg class="icon icon--sm chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="menu" id="locationPopover" hidden>
+                    <input class="input" id="locationFilter" type="search" placeholder="Search airports"
+                        autocomplete="off" aria-label="Filter airports" aria-controls="locationList">
+                    <button class="menu__action" id="useMyLocation" type="button">
+                        <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+                        <span>Use my location</span>
+                    </button>
+                    <ul class="menu__list" id="locationList" role="listbox" aria-label="Airports"></ul>
+                </div>
+            </div>
+
+            <div class="range-row">
+                <label class="label" for="radius">Radius</label>
+                <input class="range" id="radius" type="range" min="10" max="250" step="5" value="50">
+                <output class="mono" id="radiusValue" for="radius">50 NM</output>
+            </div>
+
+            <details class="display" id="display">
+                <summary>
+                    <span>Display</span>
+                    <svg class="icon icon--sm chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </summary>
+                <div class="display__body">
+                    <div class="option-row">
+                        <span class="label">Map</span>
+                        <div class="seg" role="radiogroup" aria-label="Base map">
+                            <button type="button" role="radio" data-basemap="dark" aria-checked="true">Dark</button>
+                            <button type="button" role="radio" data-basemap="light" aria-checked="false">Light</button>
+                            <button type="button" role="radio" data-basemap="satellite" aria-checked="false">Satellite</button>
+                        </div>
+                    </div>
+                    <div class="checks">
+                        <label class="check"><input type="checkbox" id="optLabels" checked><span>Labels</span></label>
+                        <label class="check"><input type="checkbox" id="optTrails" checked><span>Trails</span></label>
+                        <label class="check"><input type="checkbox" id="optStems" checked><span>Altitude lines</span></label>
+                        <label class="check"><input type="checkbox" id="optGround"><span>Ground vehicles</span></label>
+                    </div>
+                </div>
+            </details>
+        </section>
+
+        <section class="traffic" aria-label="Aircraft list">
+            <div class="traffic__head">
+                <button class="traffic__toggle" id="listToggle" type="button" aria-expanded="true" aria-controls="listBody">
+                    Aircraft <span class="count mono" id="aircraftCount">0</span>
+                </button>
+                <select class="select-plain" id="listSort" aria-label="Sort aircraft">
+                    <option value="distance">Nearest</option>
+                    <option value="altitude">Highest</option>
+                    <option value="speed">Fastest</option>
+                    <option value="callsign">A–Z</option>
+                </select>
+            </div>
+            <div class="traffic__body" id="listBody">
+                <div class="search">
+                    <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg>
+                    <input id="listFilter" type="search" placeholder="Callsign, registration, type" autocomplete="off" aria-label="Filter aircraft">
+                    <kbd>/</kbd>
+                </div>
+                <ul class="aircraft-list" id="aircraftList" role="listbox" aria-label="Tracked aircraft"></ul>
+                <p class="empty" id="listEmpty" hidden>No aircraft match.</p>
+            </div>
+        </section>
+
+        <footer class="sidebar__foot">
+            <div class="status" id="status" role="status" aria-live="polite">
+                <span class="status__dot" aria-hidden="true"></span>
+                <span id="statusText">Connecting…</span>
+                <button class="link-btn" id="retryButton" type="button" hidden>Retry</button>
+            </div>
+            <div class="legend" aria-label="Altitude colour key">
+                <div class="legend__scale" id="legendScale"></div>
+                <div class="legend__ticks mono"><span>0 ft</span><span>10k</span><span>20k</span><span>30k</span><span>40k+</span></div>
+            </div>
+        </footer>
+    </aside>
+
+    <!-- Map -->
+    <main class="stage">
+        <div id="map" aria-label="Flight map" role="application"></div>
+
+        <button class="map-btn sidebar-open" id="sidebarOpen" type="button" title="Show sidebar ( [ )" aria-label="Show sidebar" hidden>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+
+        <div class="map-tools" role="toolbar" aria-label="Map view">
+            <div class="seg seg--map" role="radiogroup" aria-label="View mode">
+                <button type="button" role="radio" aria-checked="true" data-view="2d" title="Flat map (3)">2D</button>
+                <button type="button" role="radio" aria-checked="false" data-view="3d" title="3D aircraft (3)">3D</button>
+            </div>
+            <button class="map-btn" id="resetView" type="button" title="Fit search area" aria-label="Fit search area">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            </button>
+        </div>
+
+        <button class="map-btn search-area" id="searchArea" type="button" hidden>
+            <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg>
+            Search this area
+        </button>
+
+        <div class="hover-tip" id="hoverTip" role="tooltip" hidden></div>
+
+        <!-- Selected aircraft -->
+        <aside class="drawer" id="details" aria-label="Selected aircraft" hidden>
+            <header class="drawer__head">
+                <div class="drawer__title">
+                    <h2 class="callsign mono" id="dCallsign">—</h2>
+                    <p class="operator" id="dOperator"></p>
+                    <p class="meta" id="dMeta"></p>
+                </div>
+                <button class="icon-btn" id="closeDetails" type="button" title="Close (Esc)" aria-label="Close details">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                </button>
+            </header>
+
+            <p class="alert" id="dAlert" role="alert" hidden></p>
+
+            <div class="readout">
+                <div>
+                    <span class="readout__label">Altitude</span>
+                    <span class="readout__value mono" id="dAlt">—</span>
+                    <span class="readout__sub mono" id="dAltSub"></span>
+                </div>
+                <div>
+                    <span class="readout__label">Speed</span>
+                    <span class="readout__value mono" id="dSpeed">—</span>
+                    <span class="readout__sub mono" id="dSpeedSub"></span>
+                </div>
+                <div>
+                    <span class="readout__label">Track</span>
+                    <span class="readout__value mono"><svg class="compass" id="dCompass" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l5 16-5-3.5L7 19z"/></svg><span id="dTrack">—</span></span>
+                    <span class="readout__sub mono" id="dTrackSub"></span>
+                </div>
+                <div>
+                    <span class="readout__label">Vertical</span>
+                    <span class="readout__value mono" id="dVs">—</span>
+                    <span class="readout__sub mono" id="dVsSub"></span>
+                </div>
+            </div>
+
+            <div class="drawer__actions">
+                <button class="btn" id="followButton" type="button" aria-pressed="false" title="Keep this aircraft centred (F)">Follow</button>
+                <button class="btn" id="centerButton" type="button" title="Centre the map on this aircraft">Centre</button>
+                <a class="btn btn--quiet" id="dExternal" href="#" target="_blank" rel="noopener" title="Open full history on globe.adsb.fi">
+                    History
+                    <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+                </a>
+            </div>
+
+            <div class="facts" id="dFacts"></div>
+        </aside>
+
+        <p class="credit">Data <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a></p>
+    </main>
+</div>
+
+    <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+    <script src="https://unpkg.com/deck.gl@9.4.2/dist.min.js"></script>
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>

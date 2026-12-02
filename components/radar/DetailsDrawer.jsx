@@ -55,7 +55,7 @@ export default function DetailsDrawer() {
                 <div>
                     <span className="readout__label">Track</span>
                     <span className="readout__value mono">
-                        <svg className="compass" viewBox="0 0 24 24" aria-hidden="true" style={{ transform: `rotate(${a.fix?.track ?? 0}deg)` }}>
+                        <svg className="compass" viewBox="0 0 24 24" aria-hidden="true" style={{ transform: `rotate(${a.track ?? 0}deg)` }}>
                             <path d="M12 3l5 16-5-3.5L7 19z" />
                         </svg>
                         <span>{track.value}</span>
@@ -161,7 +161,7 @@ function factGroups(a, center, now) {
     position("Coordinates", `${raw.lat.toFixed(4)}, ${raw.lon.toFixed(4)}`);
     position("Source", SOURCES[raw.type]);
     if (Number.isFinite(raw.rssi)) position("Signal", `${raw.rssi.toFixed(1)} dBFS`);
-    position("Last update", fmt.ago(Math.max(0, (Math.max(now, performance.now()) - a.fix.t) / 1000)));
+    position("Last update", fmt.ago(Math.max(0, (Math.max(now, performance.now()) - a.fix.time) / 1000)));
 
     return groups.filter((g) => g.rows.length);
 }

@@ -4,14 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Live flight radar: a 2D map and 3D aircraft view (MapLibre GL + deck.gl) fed by adsb.fi open data. It is built with Next.js 16 (App Router), React 19 and plain JavaScript (no TypeScript). There are no tests and no linter config.
+Live flight radar: a 2D map and 3D aircraft view (MapLibre GL + deck.gl) fed by adsb.fi open data. It is built with Next.js 16 (App Router), React 19 and plain JavaScript (no TypeScript). There is no linter config. `npm test` runs the motion tests (`test/`, Node's built-in runner).
 
 `legacy/` holds the original Express and vanilla-JS version this app was converted from. Use it for reference only; it is not part of the build.
 
 ## Commands
 
 - `npm run dev`: dev server at http://localhost:3000
-- `npm run build`: production build. This is the only automated check, so run it after changes.
+- `npm run build`: production build. Run it after changes.
+- `npm test`: deterministic tests for `lib/radar/motion.js` and the store. Run them after touching motion code.
 - `npm start`: serve the production build
 - Requires Node ≥ 20.9.
 
@@ -26,7 +27,7 @@ Live flight radar: a 2D map and 3D aircraft view (MapLibre GL + deck.gl) fed by 
 
 **The engine (`lib/radar/engine.js`) and React share state through one store.** `RadarEngine` owns everything imperative:
 - the MapLibre map and the deck.gl overlay
-- a 40 fps `requestAnimationFrame` loop that rebuilds the deck.gl layers every frame
+- a `requestAnimationFrame` loop (display refresh rate) that rebuilds the deck.gl layers every frame
 - polling with exponential backoff
 - selection, follow and camera logic
 - persisted settings (localStorage key `flight-radar:settings:v2`)
@@ -40,7 +41,8 @@ React never runs per frame. The engine publishes an immutable snapshot (`setting
 **Client-only rendering:** `app/page.js` renders `ClientRadar`, which loads `FlightRadar` with `next/dynamic({ ssr: false })` because MapLibre and deck.gl need `window` and WebGL. `FlightRadar` creates the engine once (`useState` initializer), calls `engine.mount(container)` in an effect, and calls `destroy()` in its cleanup. Dev-mode Strict Mode mounts, destroys and mounts again, so `destroy()` must fully tear down the rAF loop, timers, listeners, overlay and map.
 
 **Engine modules (`lib/radar/`)**, framework-free:
-- `store.js` dead-reckons each aircraft between API fixes and blends position corrections out over `CORRECTION_MS`, so aircraft never jump.
+- `store.js` holds per-aircraft metadata and reported data (`raw`, `fix`, `trail`), keeps aircraft missing from a response for `RETAIN_MISSING_S`, and copies the drawn state from `motion.js` into the render arrays.
+- `motion.js` (`MotionTrack`) draws each aircraft slightly in the past (adaptive delay, forward-only display clock) and interpolates between timestamped fixes with cubic Hermite curves, with bounded extrapolation and spring-smoothed reconciliation. Fix times are measurement times on the `performance.now()` clock (`engine.dataTime()` maps the upstream `now`). Tuning lives in `MOTION` in `config.js`. Trails show only reported points the drawn aircraft has passed.
 - `layers.js` builds the full deck.gl layer stack with a pure `buildLayers(state)`.
 - `overlay.js` holds `RadarOverlay`, a custom `Deck` kept in lockstep with the MapLibre camera, including centre elevation. It is used instead of deck's `MapboxOverlay`, which ignores elevation without terrain, so that 3D follow orbits the aircraft at its real altitude.
 - `models.js` builds procedural meshes. The nose points along +X, the left wing +Y and up +Z; orientation is `[−pitch, 90 − track, roll]`.

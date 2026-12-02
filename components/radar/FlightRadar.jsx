@@ -28,7 +28,7 @@ function App() {
     const hasDetails = useRadar((s) => Boolean(s.selectedHex));
     const showingPath = useRadar((s) => s.history?.state === "ready");
     const [locationOpen, setLocationOpen] = useState(false);
-    const [listOpen, setListOpen] = useState(() => !isNarrow());
+    const [listOpen, setListOpen] = useState(false); // hidden until asked for
     const mapRef = useRef(null);
     const listFilterRef = useRef(null);
 

@@ -5,7 +5,7 @@ import { rgbCss } from "@/lib/radar/colors";
 import { distance } from "@/lib/radar/geo";
 import { nf } from "@/lib/radar/format";
 import { useEngine, useRadar } from "./RadarContext";
-import { Search } from "./Icons";
+import { Search, ChevronDown } from "./Icons";
 
 const SORTS = {
     distance: (x, y) => x.dist - y.dist,
@@ -58,20 +58,23 @@ export default function AircraftList({ open, setOpen, filterRef }) {
     };
 
     return (
-        <section className="traffic" aria-label="Aircraft list">
+        <section className={open ? "traffic is-open" : "traffic"} aria-label="Aircraft list">
             <div className="traffic__head">
                 <button
-                    className="traffic__toggle" type="button" aria-expanded={open} aria-controls="listBody"
-                    onClick={() => setOpen(!open)}
+                    className="btn traffic__toggle" type="button" aria-expanded={open} aria-controls="listBody"
+                    title="Show or hide the aircraft list ( / )" onClick={() => setOpen(!open)}
                 >
-                    Aircraft <span className="count mono">{items.length}</span>
+                    {open ? "Hide aircraft" : "Show aircraft"} <span className="count mono">{items.length}</span>
+                    <ChevronDown />
                 </button>
-                <select className="select-plain" aria-label="Sort aircraft" value={sort} onChange={(e) => setSort(e.target.value)}>
-                    <option value="distance">Nearest</option>
-                    <option value="altitude">Highest</option>
-                    <option value="speed">Fastest</option>
-                    <option value="callsign">A–Z</option>
-                </select>
+                {open && (
+                    <select className="select-plain" aria-label="Sort aircraft" value={sort} onChange={(e) => setSort(e.target.value)}>
+                        <option value="distance">Nearest</option>
+                        <option value="altitude">Highest</option>
+                        <option value="speed">Fastest</option>
+                        <option value="callsign">A–Z</option>
+                    </select>
+                )}
             </div>
             <div className="traffic__body" id="listBody" hidden={!open}>
                 <div className="search">

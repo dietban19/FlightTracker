@@ -1,59 +1,23 @@
 // GET /api/flights?lat=&lon=&dist= — proxy to adsb.fi open data.
 //
 // Identical queries within CACHE_TTL_MS share one upstream call, concurrent identical
-// queries share one in-flight request, and all upstream calls are spaced at least
-// MIN_UPSTREAM_GAP_MS apart because adsb.fi asks for at most 1 request per second.
+// queries share one in-flight request, and all upstream calls go through the shared
+// adsb.fi throttle in lib/server/adsbfi.js (at most 1 request per second).
 //
 // The cache and throttle live in this server process. They hold on `next start` or any
 // single long-running server; on serverless hosts each instance throttles on its own.
 
+import { ADSBFI_V3, fetchAdsbfi, errorResponse } from "@/lib/server/adsbfi";
+
 export const dynamic = "force-dynamic";
 
-const UPSTREAM = "https://opendata.adsb.fi/api/v3";
-const UPSTREAM_TIMEOUT_MS = 8000;
 const CACHE_TTL_MS = 2000;
-const MIN_UPSTREAM_GAP_MS = 1000;
 
-// Kept on globalThis so dev-mode hot reloads don't reset the throttle.
+// Kept on globalThis so dev-mode hot reloads don't reset the cache.
 const proxy = (globalThis.__flightsProxy ??= {
     cache: new Map(),      // key -> { at, body }
-    inFlight: new Map(),   // key -> Promise
-    lastUpstreamAt: 0
+    inFlight: new Map()    // key -> Promise
 });
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-class UpstreamError extends Error {
-    constructor(message, status) {
-        super(message);
-        this.status = status;
-    }
-}
-
-async function fetchUpstream(url) {
-    const wait = proxy.lastUpstreamAt + MIN_UPSTREAM_GAP_MS - Date.now();
-    proxy.lastUpstreamAt = Math.max(Date.now(), proxy.lastUpstreamAt + MIN_UPSTREAM_GAP_MS);
-    if (wait > 0) await sleep(wait);
-
-    const response = await fetch(url, {
-        headers: { Accept: "application/json", "User-Agent": "flight-radar-demo/2.0" },
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-        cache: "no-store"
-    });
-
-    const text = await response.text();
-    let body;
-    try {
-        body = JSON.parse(text);
-    } catch {
-        throw new UpstreamError("Upstream returned an invalid response", 502);
-    }
-
-    if (!response.ok) {
-        throw new UpstreamError(body?.msg || `Upstream error ${response.status}`, response.status === 429 ? 429 : 502);
-    }
-    return body;
-}
 
 function pruneCache() {
     const cutoff = Date.now() - CACHE_TTL_MS * 5;
@@ -70,8 +34,8 @@ function getFlights(lat, lon, dist) {
     if (pending) return pending;
 
     pruneCache();
-    const url = `${UPSTREAM}/lat/${lat.toFixed(4)}/lon/${lon.toFixed(4)}/dist/${dist}`;
-    const promise = fetchUpstream(url)
+    const url = `${ADSBFI_V3}/lat/${lat.toFixed(4)}/lon/${lon.toFixed(4)}/dist/${dist}`;
+    const promise = fetchAdsbfi(url)
         .then((body) => {
             proxy.cache.set(key, { at: Date.now(), body });
             return body;
@@ -105,10 +69,6 @@ export async function GET(request) {
             { headers: { "Cache-Control": "no-store" } }
         );
     } catch (error) {
-        const timedOut = error.name === "TimeoutError" || error.name === "AbortError";
-        const status = timedOut ? 504 : error.status || 502;
-        const message = timedOut ? "The flight data service took too long to respond." : error.message;
-        console.error(`[flights] ${status}: ${error.message}`);
-        return Response.json({ error: message }, { status });
+        return errorResponse(error, "flights");
     }
 }

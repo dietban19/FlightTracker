@@ -118,6 +118,18 @@ button { cursor: pointer; }
     flex: none;
 }
 
+/* Find flight */
+.find { display: grid; gap: 5px; }
+.search.search--field { margin: 0; padding-right: 4px; }
+.search--field .link-btn { padding: 0 6px; font-size: 12px; }
+.search--field .link-btn:disabled { color: var(--faint); cursor: default; text-decoration: none; }
+.find__status { display: flex; align-items: flex-start; gap: 2px; font-size: 12px; line-height: 1.45; }
+.find__status p { flex: 1; margin: 4px 0 0; color: var(--text-2); }
+.find__status strong { font-weight: 500; color: var(--text); }
+.find__status .icon-btn { flex: none; }
+.find__muted { color: var(--muted); }
+.find__error { color: #e9a59d; }
+
 /* Location */
 .combo { position: relative; display: grid; gap: 5px; }
 

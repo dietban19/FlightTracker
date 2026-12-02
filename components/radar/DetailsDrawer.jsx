@@ -13,6 +13,8 @@ export default function DetailsDrawer() {
     const a = useRadar((s) => s.selected);
     const lost = useRadar((s) => s.lost);
     const following = useRadar((s) => s.following);
+    const pathHex = useRadar((s) => s.history?.hex);
+    const pathState = useRadar((s) => s.history?.state);
     useRadar((s) => s.dataVersion); // re-render on each poll: the aircraft object mutates in place
     const center = useRadar((s) => s.settings.location);
     const now = useNow(1000); // keeps "Last update" fresh
@@ -72,6 +74,14 @@ export default function DetailsDrawer() {
                 </button>
                 <button className="btn" type="button" disabled={lost} title="Centre the map on this aircraft" onClick={engine.centerOnSelected}>
                     Centre
+                </button>
+                <button
+                    className="btn" type="button" disabled={lost}
+                    aria-pressed={pathHex === a.hex && pathState !== "error"}
+                    title="Show the full path of this flight"
+                    onClick={() => (pathHex === a.hex && pathState !== "error" ? engine.clearHistory() : engine.showPath(a.hex))}
+                >
+                    {pathHex === a.hex && pathState === "loading" ? "Path…" : "Path"}
                 </button>
                 <a
                     className="btn btn--quiet" target="_blank" rel="noopener" title="Open full history on globe.adsb.fi"

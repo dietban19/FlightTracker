@@ -5,6 +5,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { RadarEngine, isNarrow } from "@/lib/radar/engine";
 import { RadarContext, useEngine, useRadar, cx } from "./RadarContext";
 import LocationPicker from "./LocationPicker";
+import FlightSearch from "./FlightSearch";
 import { RadiusControl, DisplayOptions, Legend } from "./SidebarControls";
 import AircraftList from "./AircraftList";
 import StatusBar from "./StatusBar";
@@ -25,6 +26,7 @@ function App() {
     const engine = useEngine();
     const sidebarOpen = useRadar((s) => s.settings.sidebar !== false);
     const hasDetails = useRadar((s) => Boolean(s.selectedHex));
+    const showingPath = useRadar((s) => s.history?.state === "ready");
     const [locationOpen, setLocationOpen] = useState(false);
     const [listOpen, setListOpen] = useState(() => !isNarrow());
     const mapRef = useRef(null);
@@ -86,6 +88,7 @@ function App() {
                 </header>
 
                 <section className="block">
+                    <FlightSearch />
                     <LocationPicker open={locationOpen} setOpen={setLocationOpen} />
                     <RadiusControl />
                     <DisplayOptions />
@@ -114,7 +117,10 @@ function App() {
                 <HoverTip />
                 <DetailsDrawer />
 
-                <p className="credit">Data <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a></p>
+                <p className="credit">
+                    Data <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>
+                    {showingPath && <> · Path <a href="https://opensky-network.org" target="_blank" rel="noopener">OpenSky Network</a></>}
+                </p>
             </main>
         </div>
     );

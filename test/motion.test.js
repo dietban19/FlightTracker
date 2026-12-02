@@ -171,7 +171,7 @@ test("turning without reported turn rate or ground speed still follows the arc",
     for (const f of s) assert.ok(metres(f, truth(f.displayTime)) < 25, "near the arc from position data alone");
     const v = speeds(s);
     assert.ok(min(v) > 110 && max(v) < 130, "speed stays steady");
-    assert.ok(s.at(-1).roll < -10, "banks left in a left turn (from path curvature)");
+    assert.ok(s.at(-1).roll < -10, "banks left in a left turn (from reported track trend)");
 });
 
 test("climbing and descending: altitude follows smoothly, pitch matches", () => {
@@ -445,4 +445,51 @@ test("same animation at 30, 60 and 144 fps", () => {
 test("toLocal is continuous across the antimeridian", () => {
     const d = toLocal(10, 179.999, 10, -179.999);
     assert.ok(d.x > 0 && d.x < 300);
+});
+
+test("noisy straight flight without roll or turn rate stays wings-level", () => {
+    const truth = simulate({ lat: 53.3, lon: -113.6, track: 90, control: () => ({ gs: 230 }) });
+    const list = reports(truth, { durationS: 80, map: (r, t) => ({
+        ...r, lat: r.lat + (t % 4 === 0 ? 5 : -5) / 111195,
+        trackRate: null, roll: null
+    }) });
+    const { frames } = run(new MotionTrack(), list, { untilS: 75 });
+    const s = steady(frames, 15);
+    assert.ok(s.every((f) => Math.abs(f.roll) < 1), "lateral position noise must not become bank");
+    assert.ok(s.every((f) => Math.abs(angleDelta(f.heading, 90)) < 0.5), "stable reported track must stay steady");
+});
+
+test("missing roll fields blend endpoint banks without curvature spikes", () => {
+    const truth = simulate({ lat: 40, lon: -100, track: 0, control: () => ({ gs: 120, trackRate: 3 }) });
+    const bank = Math.atan(120 * 3 * Math.PI / 180 / 9.81) * 180 / Math.PI;
+    const list = reports(truth, { durationS: 80, map: (r, t) => ({
+        ...r, roll: t % 4 === 0 ? bank : null, trackRate: null
+    }) });
+    const { frames } = run(new MotionTrack(), list, { untilS: 75 });
+    assert.ok(steady(frames, 20).every((f) => Math.abs(f.roll - bank) < 2), "steady turn keeps a steady bank");
+});
+
+test("adjacent Hermite segments share endpoint velocity despite unequal chord speeds", () => {
+    const track = new MotionTrack();
+    for (const [t, x] of [[0, 0], [2, 200], [4, 600]]) {
+        const [lat, lon] = destination(0, 0, 90, x);
+        track.addFix({ time: t * 1000, lat, lon, alt: 3000, track: 90, groundSpeed: 220 }, t * 1000);
+    }
+    const a = track.sample(1999.999), b = track.sample(2000.001);
+    assert.ok(Math.hypot(a.vx - b.vx, a.vy - b.vy) < 0.01, "shared tangent keeps velocity continuous");
+});
+
+test("conflicting equal-time position reports cannot create zero-length segments", () => {
+    const track = new MotionTrack();
+    const f = { time: 1000, lat: 45, lon: 0, alt: 3000, groundSpeed: 100, track: 90 };
+    assert.equal(track.addFix(f, 1500), "added");
+    assert.equal(track.addFix({ ...f, lon: 0.01 }, 1600), "late");
+    assert.equal(track.fixes.length, 1);
+});
+
+test("inconsistent reported vertical rate does not cause drift off level altitude", () => {
+    const truth = simulate({ lat: 45, lon: 7, alt: 3000, track: 90, control: () => ({ gs: 200 }) });
+    const list = reports(truth, { durationS: 80, map: (r) => ({ ...r, verticalRate: 5 }) });
+    const { frames } = run(new MotionTrack(), list, { untilS: 75 });
+    assert.ok(steady(frames, 15).every((f) => Math.abs(f.alt - 3000) < 0.5), "position curve controls altitude");
 });
